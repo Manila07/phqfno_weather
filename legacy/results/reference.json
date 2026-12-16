@@ -1,0 +1,38 @@
+{
+ "in distribution": {
+  "no change": 0.8749331831932068,
+  "exact solver using training nu": 0.0
+ },
+ "faster velocity (0.2-0.3)": {
+  "no change": 1.3629693984985352,
+  "exact solver using training nu": 0.0
+ },
+ "less diffusion (nu=0.0005)": {
+  "no change": 0.8395060896873474,
+  "exact solver using training nu": 0.15587812662124634
+ },
+ "more diffusion (nu=0.005)": {
+  "no change": 0.9738404154777527,
+  "exact solver using training nu": 0.24596260488033295
+ },
+ "4 blobs": {
+  "no change": 0.7432630658149719,
+  "exact solver using training nu": 0.0
+ },
+ "narrow blobs (0.04-0.06)": {
+  "no change": 1.5295395851135254,
+  "exact solver using training nu": 0.0
+ },
+ "resolution 32": {
+  "no change": 0.8749326467514038,
+  "exact solver using training nu": 0.0
+ },
+ "resolution 96": {
+  "no change": 0.8749345541000366,
+  "exact solver using training nu": 0.0
+ },
+ "resolution 128": {
+  "no change": 0.8749366998672485,
+  "exact solver using training nu": 0.0
+ }
+}

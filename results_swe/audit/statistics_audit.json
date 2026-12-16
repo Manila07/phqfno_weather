@@ -1,0 +1,97 @@
+{
+ "A (easy)": {
+  "seeds": 6,
+  "outcome": "no measurable difference",
+  "means": {
+   "matched": 0.8119,
+   "quantum": 0.8096,
+   "fno": 0.8067,
+   "quantum_noent": 0.8137,
+   "mlp": 0.8119
+  },
+  "comparisons": {
+   "fno": {
+    "rel": [
+     0.35,
+     -1.15,
+     1.86
+    ],
+    "t_p": 0.571,
+    "holm": 1.0
+   },
+   "matched": {
+    "rel": [
+     -0.29,
+     -2.84,
+     2.26
+    ],
+    "t_p": 0.785,
+    "holm": 1.0
+   },
+   "quantum_noent": {
+    "rel": [
+     -0.5,
+     -2.06,
+     1.06
+    ],
+    "t_p": 0.448,
+    "holm": 1.0
+   },
+   "mlp": {
+    "rel": [
+     -0.28,
+     -2.21,
+     1.64
+    ],
+    "t_p": 0.719,
+    "holm": NaN
+   }
+  }
+ },
+ "B (hard)": {
+  "seeds": 8,
+  "outcome": "no measurable difference",
+  "means": {
+   "matched": 1.3968,
+   "fno": 1.3875,
+   "quantum": 1.3917,
+   "quantum_noent": 1.3926
+  },
+  "comparisons": {
+   "fno": {
+    "rel": [
+     0.3,
+     -0.19,
+     0.8
+    ],
+    "t_p": 0.189,
+    "holm": 0.482
+   },
+   "matched": {
+    "rel": [
+     -0.37,
+     -0.92,
+     0.19
+    ],
+    "t_p": 0.161,
+    "holm": 0.482
+   },
+   "quantum_noent": {
+    "rel": [
+     -0.06,
+     -0.56,
+     0.43
+    ],
+    "t_p": 0.773,
+    "holm": 0.773
+   }
+  }
+ },
+ "quoted": {
+  "cost_ratio": 2.57,
+  "headroom_ratio": 5.13,
+  "label_error_t01_percent": 0.337
+ },
+ "checks_run": 56,
+ "problems": []
+}

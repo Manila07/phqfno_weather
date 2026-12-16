@@ -1,0 +1,33 @@
+{
+ "fno": {
+  "train_step_ms": 134.97303999974974,
+  "infer_1_ms": 5.108481999741343,
+  "infer_20_ms": 39.983374000257754,
+  "peak_memory_mb": 956.5859375
+ },
+ "mlp": {
+  "train_step_ms": 158.94260999994003,
+  "infer_1_ms": 7.150467000428762,
+  "infer_20_ms": 49.440288999903714,
+  "peak_memory_mb": 982.30078125
+ },
+ "quantum": {
+  "train_step_ms": 346.91487599957327,
+  "infer_1_ms": 9.376818999953684,
+  "infer_20_ms": 47.9197929998918,
+  "peak_memory_mb": 1018.640625
+ },
+ "quantum_noent": {
+  "train_step_ms": 336.3273679997292,
+  "infer_1_ms": 8.685730000252079,
+  "infer_20_ms": 54.38035299994226,
+  "peak_memory_mb": 1020.37109375
+ },
+ "matched": {
+  "train_step_ms": 160.8539729995755,
+  "infer_1_ms": 7.565410000097472,
+  "infer_20_ms": 49.99322200001188,
+  "peak_memory_mb": 991.03125
+ },
+ "machine": "Linux x86_64, 2 CPU threads, torch 2.15.0+cu132"
+}

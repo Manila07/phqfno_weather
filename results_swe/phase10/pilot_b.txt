@@ -1,0 +1,6 @@
+14:30 quantum_m1_s100: best val 0.01868 (11.6 min)
+14:42 quantum_m10_s100: best val 0.01860 (11.8 min)
+14:53 quantum_m100_s100: best val 0.01856 (11.4 min)
+15:00 matched_m1_s100: best val 0.01869 (7.0 min)
+15:07 matched_m10_s100: best val 0.01859 (6.6 min)
+15:14 matched_m100_s100: best val 0.01864 (6.7 min)

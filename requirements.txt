@@ -1,0 +1,12 @@
+# Lower bounds are the versions this project was developed and tested with (Dec 2026, Python 3.13).
+# Older versions were not tested.
+numpy>=2.5,<3
+scipy>=1.18,<2
+torch>=2.15
+matplotlib>=3.8
+pytest>=8
+qiskit>=2.6,<3
+qiskit-aer>=0.18,<1
+qiskit-machine-learning>=0.9,<1   # only used by one cross-check test; the model itself does not need it
+pylatexenc>=2.10                  # only for drawing the circuit as a PNG
+psutil; sys_platform == "win32"   # peak-memory measurement on Windows

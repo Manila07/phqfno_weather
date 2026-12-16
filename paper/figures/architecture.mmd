@@ -1,0 +1,14 @@
+flowchart TD
+    A["Shallow-water state at time t<br/>h, u, v : (B, 3, 64, 64)"] --> B["Normalise and lift (1x1 conv)<br/>(B, 20, 64, 64)"]
+    B --> C["4 Fourier blocks<br/>FFT, keep 12 modes, learned complex weights,<br/>inverse FFT + 1x1 conv, GELU"]
+    C --> V["Features v : (B, 20, 64, 64)"]
+    V --> S["1x1 conv to one summary field s<br/>(B, 64, 64)"]
+    S --> F["Four lowest Fourier magnitudes |S_k| / rms(s)<br/>(B, 4)"]
+    F --> ANG["angles = pi * tanh(a * f + b)<br/>(B, 4)"]
+    ANG --> Q["CORE (the only part that differs)<br/>Qiskit circuit on Aer: 4 qubits, 16 weights<br/>or MLP / matched classical control"]
+    Q --> Z["4 values in [-1, 1]<br/>(expectations of Z)"]
+    Z --> G["Linear: 4 to 20 channel gains"]
+    G --> M["v' = v + gain * lowpass(v)"]
+    V --> M
+    M --> H["Head: 1x1 conv, GELU, 1x1 conv<br/>(B, 3, 64, 64)"]
+    H --> O["Output = input + predicted change<br/>state at time t + 0.1"]

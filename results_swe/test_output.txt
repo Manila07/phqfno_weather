@@ -1,0 +1,152 @@
+...............................................................          [100%]
+==================================== PASSES ====================================
+______________________________ test_conservation _______________________________
+----------------------------- Captured stdout call -----------------------------
+train: worst mass/momentum drift 3.7e-09
+val: worst mass/momentum drift 3.1e-09
+test: worst mass/momentum drift 3.4e-09
+________________________ test_no_leakage_between_splits ________________________
+----------------------------- Captured stdout call -----------------------------
+val: closest initial state to any training one differs by 0.031 (max norm)
+test: closest initial state to any training one differs by 0.045 (max norm)
+_____________________________ test_label_accuracy ______________________________
+----------------------------- Captured stdout call -----------------------------
+label error (height change) by time: [0.1, 0.21, 0.32, 0.43, 0.54] %
+_______________________________ test_core_sizes ________________________________
+----------------------------- Captured stdout call -----------------------------
+core parameter counts: {'fno': 0, 'mlp': 76, 'quantum': 16, 'quantum_noent': 16, 'matched': 16}
+_____________ test_gradients_reach_circuit_backbone_and_interface ______________
+----------------------------- Captured stdout call -----------------------------
+core.theta: gradient norm 6.56e-05
+summary.weight: gradient norm 1.13e-04
+angle_scale: gradient norm 2.34e-06
+up.weight: gradient norm 6.27e-03
+lift.weight: gradient norm 5.99e-02
+spectral.0.w_pos: gradient norm 5.22e-02
+______________ test_end_to_end_gradient_matches_finite_difference ______________
+----------------------------- Captured stdout call -----------------------------
+end-to-end circuit-weight gradient, relative difference 5.7e-07
+____________________________ test_circuit_structure ____________________________
+----------------------------- Captured stdout call -----------------------------
+entangle=True: depth 14, gates {'ry': 16, 'rz': 8, 'cx': 8, 'barrier': 4}
+entangle=False: depth 6, gates {'ry': 16, 'rz': 8, 'barrier': 4}
+_________________________ test_runs_on_aer_statevector _________________________
+----------------------------- Captured stdout call -----------------------------
+backend: aer_simulator_statevector | metadata method: statevector | circuits run: 6
+_______________________ test_matches_qiskit_statevector ________________________
+----------------------------- Captured stdout call -----------------------------
+Aer vs Statevector: max difference 3.3e-16
+________________ test_gradients_match_finite_differences[True] _________________
+----------------------------- Captured stdout call -----------------------------
+entangle=True: weight gradient error 3.2e-11, input gradient error 5.0e-11
+________________ test_gradients_match_finite_differences[False] ________________
+----------------------------- Captured stdout call -----------------------------
+entangle=False: weight gradient error 4.1e-11, input gradient error 8.6e-11
+_____________ test_matches_qiskit_machine_learning_torchconnector ______________
+----------------------------- Captured stdout call -----------------------------
+vs TorchConnector: value 1.4e-08, input grad 1.2e-07, weight grad 4.8e-07
+_______________________ test_every_weight_gets_gradient ________________________
+----------------------------- Captured stdout call -----------------------------
+smallest per-weight gradient magnitude: 1.81e-01
+______________________ test_weights_update_and_loss_falls ______________________
+----------------------------- Captured stdout call -----------------------------
+toy loss 0.1733 -> 0.0338; weights moved by 2.02
+________________ test_entanglement_ablation_changes_dependence _________________
+----------------------------- Captured stdout call -----------------------------
+entangle=False: outputs 0-2 change by 1.1e-16 when only input 3 changes
+entangle=True: outputs 0-2 change by 3.2e-01 when only input 3 changes
+_________________________ test_speed_in_training_loop __________________________
+----------------------------- Captured stdout call -----------------------------
+forward+backward, batch of 20: 0.17 s; circuits per call: 980
+_________________________ test_still_water_stays_still _________________________
+----------------------------- Captured stdout call -----------------------------
+still water: max change 0.0e+00
+_____________________ test_mass_and_momentum_are_conserved _____________________
+----------------------------- Captured stdout call -----------------------------
+conservation: largest relative drift 2.2e-16
+________________ test_depth_stays_positive_with_deep_depression ________________
+----------------------------- Captured stdout call -----------------------------
+depression: initial min h 0.109, min h over run 0.178
+________________________ test_energy_does_not_increase _________________________
+----------------------------- Captured stdout call -----------------------------
+energy: largest relative rise between snapshots -5.1e-07
+____________________ test_dam_break_matches_exact_solution _____________________
+----------------------------- Captured stdout call -----------------------------
+dam break L1 errors: 50: 1.699%, 100: 0.889%, 200: 0.391%, 400: 0.196% | order 1.05
+______________________ test_smooth_flow_grid_convergence _______________________
+----------------------------- Captured stdout call -----------------------------
+smooth convergence: errors ['1.97e-04', '4.09e-05', '7.50e-06'] orders [2.27 2.45] fit 2.36
+____________________ test_small_wave_matches_linear_theory _____________________
+----------------------------- Captured stdout call -----------------------------
+linear wave: relative error 0.29%
+_______________________________ test_xy_symmetry _______________________________
+----------------------------- Captured stdout call -----------------------------
+x-y symmetry: max difference 0.0e+00
+___________________________ test_time_step_obeys_cfl ___________________________
+----------------------------- Captured stdout call -----------------------------
+CFL: dt 3.14e-03, combined Courant number 0.450
+=========================== short test summary info ============================
+PASSED tests/test_data.py::test_shapes_and_metadata
+PASSED tests/test_data.py::test_physically_valid
+PASSED tests/test_data.py::test_conservation
+PASSED tests/test_data.py::test_no_leakage_between_splits
+PASSED tests/test_data.py::test_regeneration_is_identical
+PASSED tests/test_data.py::test_pairs_are_consecutive_snapshots
+PASSED tests/test_data.py::test_label_accuracy
+PASSED tests/test_fno.py::test_shapes_and_resolutions[32]
+PASSED tests/test_fno.py::test_shapes_and_resolutions[64]
+PASSED tests/test_fno.py::test_shapes_and_resolutions[96]
+PASSED tests/test_fno.py::test_grid_too_small_raises
+PASSED tests/test_fno.py::test_mode_truncation
+PASSED tests/test_fno.py::test_shift_equivariance
+PASSED tests/test_fno.py::test_relative_l2_known_values
+PASSED tests/test_fno.py::test_all_parameters_get_gradients_and_loss_falls
+PASSED tests/test_fno.py::test_checkpoint_round_trip
+PASSED tests/test_hybrid.py::test_shapes[32-fno]
+PASSED tests/test_hybrid.py::test_shapes[32-mlp]
+PASSED tests/test_hybrid.py::test_shapes[32-quantum]
+PASSED tests/test_hybrid.py::test_shapes[32-quantum_noent]
+PASSED tests/test_hybrid.py::test_shapes[32-matched]
+PASSED tests/test_hybrid.py::test_shapes[64-fno]
+PASSED tests/test_hybrid.py::test_shapes[64-mlp]
+PASSED tests/test_hybrid.py::test_shapes[64-quantum]
+PASSED tests/test_hybrid.py::test_shapes[64-quantum_noent]
+PASSED tests/test_hybrid.py::test_shapes[64-matched]
+PASSED tests/test_hybrid.py::test_shift_equivariance[quantum]
+PASSED tests/test_hybrid.py::test_shift_equivariance[matched]
+PASSED tests/test_hybrid.py::test_core_sizes
+PASSED tests/test_hybrid.py::test_same_start_for_every_model
+PASSED tests/test_hybrid.py::test_gradients_reach_circuit_backbone_and_interface
+PASSED tests/test_hybrid.py::test_end_to_end_gradient_matches_finite_difference
+PASSED tests/test_hybrid.py::test_quantum_branch_changes_the_prediction
+PASSED tests/test_hybrid.py::test_evaluation_uses_one_circuit_per_sample
+PASSED tests/test_hybrid.py::test_checkpoint_round_trip[quantum]
+PASSED tests/test_hybrid.py::test_checkpoint_round_trip[mlp]
+PASSED tests/test_hybrid.py::test_phase4_checkpoint_still_loads
+PASSED tests/test_phase10.py::test_core_lr_multiplier_is_applied_only_to_core
+PASSED tests/test_phase10.py::test_fno_has_single_group
+PASSED tests/test_phase10.py::test_hard_config_is_distinct_and_valid
+PASSED tests/test_phase10.py::test_hard_trajectory_is_valid_and_reproducible
+PASSED tests/test_quantum.py::test_circuit_structure
+PASSED tests/test_quantum.py::test_runs_on_aer_statevector
+PASSED tests/test_quantum.py::test_matches_qiskit_statevector
+PASSED tests/test_quantum.py::test_gradients_match_finite_differences[True]
+PASSED tests/test_quantum.py::test_gradients_match_finite_differences[False]
+PASSED tests/test_quantum.py::test_matches_qiskit_machine_learning_torchconnector
+PASSED tests/test_quantum.py::test_every_weight_gets_gradient
+PASSED tests/test_quantum.py::test_weights_update_and_loss_falls
+PASSED tests/test_quantum.py::test_reproducible
+PASSED tests/test_quantum.py::test_entanglement_ablation_changes_dependence
+PASSED tests/test_quantum.py::test_speed_in_training_loop
+PASSED tests/test_quantum.py::test_no_grad_mode_runs_only_one_circuit_per_sample
+PASSED tests/test_solver.py::test_still_water_stays_still
+PASSED tests/test_solver.py::test_mass_and_momentum_are_conserved
+PASSED tests/test_solver.py::test_depth_stays_positive_with_deep_depression
+PASSED tests/test_solver.py::test_energy_does_not_increase
+PASSED tests/test_solver.py::test_dam_break_matches_exact_solution
+PASSED tests/test_solver.py::test_smooth_flow_grid_convergence
+PASSED tests/test_solver.py::test_small_wave_matches_linear_theory
+PASSED tests/test_solver.py::test_xy_symmetry
+PASSED tests/test_solver.py::test_time_step_obeys_cfl
+PASSED tests/test_solver.py::test_negative_depth_is_rejected
+63 passed in 19.85s

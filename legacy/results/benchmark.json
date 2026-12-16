@@ -1,0 +1,28 @@
+{
+ "fno": {
+  "train_ms": 122.50058349991377,
+  "infer_ms": 36.57303199997841,
+  "train_mem_mb": 365.40625
+ },
+ "fno_mlp": {
+  "train_ms": 128.01508250049665,
+  "infer_ms": 39.09651550020499,
+  "train_mem_mb": 376.91015625
+ },
+ "phqfno": {
+  "train_ms": 141.2303960000827,
+  "infer_ms": 40.383934999681514,
+  "train_mem_mb": 387.99609375
+ },
+ "no_entangle": {
+  "train_ms": 135.77074499971786,
+  "infer_ms": 37.38303649970476,
+  "train_mem_mb": 386.96484375
+ },
+ "matched": {
+  "train_ms": 134.96849850025683,
+  "infer_ms": 37.91475149955659,
+  "train_mem_mb": 386.93359375
+ },
+ "machine": "Linux x86_64, 2 threads"
+}

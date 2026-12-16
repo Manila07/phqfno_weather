@@ -1,0 +1,63 @@
+{
+ "generation_minutes": 4.1,
+ "splits": {
+  "train": {
+   "trajectories": 200,
+   "pairs": 1000,
+   "finite": true,
+   "min_h": 0.65625,
+   "max_h": 1.8063236474990845,
+   "max_speed": 0.48407619081239234,
+   "max_froude": 0.5315544174055847,
+   "mass_momentum_drift": [
+    3.026798367500305e-09,
+    3.521200206413333e-10,
+    3.3807631780874425e-10
+   ],
+   "max_gradient_ratio_t05_over_t0": 1.3013785722990252,
+   "size_MB": 52.7
+  },
+  "val": {
+   "trajectories": 40,
+   "pairs": 200,
+   "finite": true,
+   "min_h": 0.5556879639625549,
+   "max_h": 1.639350414276123,
+   "max_speed": 0.46914867745040406,
+   "max_froude": 0.4765102545473386,
+   "mass_momentum_drift": [
+    2.3283064365386963e-09,
+    2.531964221619276e-10,
+    2.2107693800621497e-10
+   ],
+   "max_gradient_ratio_t05_over_t0": 1.6107583736737132,
+   "size_MB": 10.6
+  },
+  "test": {
+   "trajectories": 100,
+   "pairs": 500,
+   "finite": true,
+   "min_h": 0.6176134943962097,
+   "max_h": 1.9202715158462524,
+   "max_speed": 0.46898668264780896,
+   "max_froude": 0.4860675839379374,
+   "mass_momentum_drift": [
+    2.9685907065868378e-09,
+    3.3068879579101207e-10,
+    4.0575152352589905e-10
+   ],
+   "max_gradient_ratio_t05_over_t0": 1.1779119233109039,
+   "size_MB": 26.3
+  }
+ },
+ "easy_median_gradient_ratio_t05_over_t0": 0.5586148634247025,
+ "seed_overlap": 0,
+ "regeneration_max_difference": 0.0,
+ "label_error_h_by_time": [
+  0.003372555628871439,
+  0.007917598970384111,
+  0.015622082782683908,
+  0.02566352381627869,
+  0.036216664547439735
+ ]
+}

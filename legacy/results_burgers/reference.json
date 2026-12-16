@@ -1,0 +1,17 @@
+{
+ "in distribution": {
+  "no change": 2.723907232284546
+ },
+ "larger amplitude (x1.5)": {
+  "no change": 3.645430326461792
+ },
+ "rougher start (8 waves)": {
+  "no change": 2.839175224304199
+ },
+ "resolution 64": {
+  "no change": 2.723907232284546
+ },
+ "resolution 256": {
+  "no change": 2.723907470703125
+ }
+}

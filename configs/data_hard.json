@@ -1,0 +1,13 @@
+{
+  "solver_grid": 128,
+  "data_grid": 64,
+  "times": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5],
+  "g": 1.0,
+  "cfl": 0.45,
+  "initial": {"n_bumps": [2, 5], "amplitude": [0.2, 0.5], "width": [0.04, 0.09], "max_speed": [0.1, 0.4]},
+  "splits": {
+    "train": {"n": 200, "first_seed": 110000},
+    "val": {"n": 40, "first_seed": 120000},
+    "test": {"n": 100, "first_seed": 130000}
+  }
+}

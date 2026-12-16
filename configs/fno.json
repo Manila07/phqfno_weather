@@ -1,0 +1,2 @@
+{"width": 20, "modes": 12, "layers": 4, "head_width": 64,
+ "epochs": 60, "batch": 20, "lr": 0.003, "seeds": [0, 1, 2]}

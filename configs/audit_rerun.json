@@ -1,0 +1,26 @@
+{
+ "width": 20,
+ "modes": 12,
+ "layers": 4,
+ "head_width": 64,
+ "epochs": 30,
+ "batch": 20,
+ "lr": 0.003,
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "models": [
+  "fno",
+  "mlp",
+  "matched",
+  "quantum",
+  "quantum_noent"
+ ],
+ "out_dir": "results_swe/audit/runs",
+ "results_dir": "results_swe/audit"
+}

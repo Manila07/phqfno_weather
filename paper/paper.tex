@@ -1,0 +1,466 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,mathtools,amssymb,graphicx,booktabs,array,float}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\relL}{\mathrm{rel}L_2}
+\begin{document}
+\title{Hybrid Quantum--Classical Fourier Neural Operator for Two-Dimensional Shallow-Water Dynamics}
+\author{\IEEEauthorblockN{Nalliboyina Manila}
+\IEEEauthorblockA{\textit{Computer Science and Engineering}\\
+\textit{B V Raju Institute of Technology}\\
+Narsapur, Medak, India\\
+24211a05cl@bvrit.ac.in}
+\and
+\IEEEauthorblockN{Dr.\ Swathi Mummadi}
+\IEEEauthorblockA{\textit{Assistant Professor}\\
+\textit{B V Raju Institute of Technology}\\
+Narsapur, Medak, India\\
+\textit{[e-mail to be added]}}}
+\maketitle
+
+\begin{abstract}
+Neural operators learn fast surrogates of partial differential equations, and quantum circuits have been proposed as components of such models. We test, under controlled conditions, whether a small parameterised quantum circuit improves a Fourier Neural Operator (FNO) for two-dimensional shallow-water flow. A four-qubit Qiskit circuit (16 trainable weights, entangling CNOT gates, exact expectation-value readout) was run on a classical statevector simulator; no quantum hardware was used. The circuit receives four summary numbers from the network and its four outputs modulate the FNO features. Data come from a validated finite-volume solver. The model was compared with the plain FNO, a parameter-matched classical branch and the same circuit without entangling gates, using identical splits, initialisation and budgets, paired statistics with Holm correction, and decision rules fixed before training. In smooth flows (6 seeds) the one-step relative L2 error was 0.810\% for the quantum model and 0.807\% for the FNO. In a second experiment with steepening waves (8 seeds, longer training, settings chosen in a pilot on separate seeds) the errors were 1.392\% and 1.388\% (relative difference +0.3\%, 95\% confidence interval $-$0.2\% to +0.8\%). Both outcomes are ``no measurable difference'', and the quantum model needed about 2.6 times more time per training step on the simulator. We report this null result together with its controls, code and tests, and make no claim of quantum advantage or hardware performance.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Fourier neural operator, hybrid quantum--classical learning, Qiskit, quantum machine learning, shallow-water equations, surrogate modelling
+\end{IEEEkeywords}
+
+\section{Introduction}
+Neural operators learn the map from the state of a partial differential equation (PDE) to a later state and evaluate far faster than numerical solvers. The FNO \cite{li2020fno} mixes information globally by multiplying low-frequency Fourier coefficients with learned weights. Recent work explores quantum circuits inside such operators \cite{jain2023qfno,marcandelli2025phqfno,papierz2026}. This paper asks a narrow, testable question: \emph{if a small Qiskit circuit is added to an FNO for 2D shallow-water dynamics, does accuracy improve compared with the FNO alone, with a classical branch of equal size, and with the same circuit without entangling gates?}
+
+Contributions: (i) a tested solver and reproducible dataset; (ii) a differentiable Qiskit circuit whose gradients were checked against finite differences and Qiskit Machine Learning; (iii) a hybrid FNO with matched classical controls; (iv) two pre-specified multi-seed comparisons with paired statistics and Holm correction, the second on harder data with a pilot on separate seeds; (v) an honest null result that holds under both conditions. We make no advantage claim.
+
+\emph{Positioning.} Earlier quantum-FNO work \cite{jain2023qfno,marcandelli2025phqfno,papierz2026} proposes ways to place quantum circuits inside or in place of FNO components and reports simulated results on the problems studied there. We do not propose a better model. This paper adds a different kind of evidence for the same family of ideas: (a)~a two-dimensional shallow-water testbed with a solver validated against exact solutions and a measured label error; (b)~comparison on equal footing with a parameter-matched classical branch and a no-entanglement ablation of the same circuit, which separates the effect of the circuit from that of added capacity; (c)~analysis rules, margin and tests fixed before training, with Holm-corrected paired statistics over several seeds, in the spirit of recent guidelines for fair benchmarking \cite{bucher2024}; (d)~a second, harder experiment with a pilot on separate seeds, run because the first could be criticised as too easy; and (e)~an open pipeline with 63 automated tests. We did not assess whether the cited works include comparable controls.
+
+\section{Research Motivation}
+Shallow-water equations model large-scale atmosphere and ocean flows and are a standard surrogate-modelling test. Quantum machine learning is sometimes proposed as a source of compact, expressive models. Whether it helps a given scientific task is empirical. A fair test needs a trusted data source, a working classical baseline, controls that separate ``a quantum circuit'' from ``a small nonlinear bottleneck,'' and enough seeds to separate effects from training noise.
+
+\section{Problem Formulation}\label{sec:problem}
+Let $\mathbf q=(h,u,v)$ be the state on the periodic unit square. We learn $\mathcal G_\theta:\mathbf q(t)\mapsto\mathbf q(t+\Delta t)$ with $\Delta t=0.1$, and also evaluate 5-step rollouts to $t=0.5$. The metric is
+\begin{equation}
+\relL(\hat{\mathbf q},\mathbf q)=\frac{\lVert(\hat{\mathbf q}-\mathbf q)/\boldsymbol\sigma\rVert_2}{\lVert(\mathbf q-\mathbf q_0)/\boldsymbol\sigma\rVert_2},\quad \mathbf q_0=(1,0,0),
+\end{equation}
+with $\boldsymbol\sigma$ the training-set per-channel rms of $\mathbf q-\mathbf q_0$. Dividing by the deviation from rest makes the trivial ``no change'' prediction score 82.3\%, not near 0.
+
+\section{Shallow-Water Dynamics}
+For depth $h$, velocity $(u,v)$ and gravity $g$ (flat bottom, no rotation or friction):
+\begin{align}
+\partial_t h+\partial_x(hu)+\partial_y(hv)&=0,\\
+\partial_t(hu)+\partial_x\!\left(hu^2+\tfrac12gh^2\right)+\partial_y(huv)&=0,\\
+\partial_t(hv)+\partial_x(huv)+\partial_y\!\left(hv^2+\tfrac12gh^2\right)&=0.
+\end{align}
+Mass and momentum integrals are conserved on a periodic domain; energy $\int\frac12h(u^2+v^2)+\frac12gh^2$ is conserved for smooth solutions and decreases at shocks. We use $g=1$, mean depth 1. For $h=1+\eta$ with small $\eta$ the system reduces to $\eta_t+\nabla\!\cdot\mathbf u=0$, $\mathbf u_t+g\nabla\eta=0$ with $\omega=\sqrt{g}|\mathbf k|$; this linear solution (via FFT) is used as a learning-free reference (2.91\% one-step error). The data are idealised simulations, \emph{not} weather observations.
+
+\section{Related Work}\label{sec:related}
+The FNO was introduced in \cite{li2020fno}; PDEBench \cite{takamoto2022pdebench} provides public PDE benchmarks (not used here; see Limitations). Jain et al.\ \cite{jain2023qfno} propose quantum circuits that realise a quantum FNO and report simulated results comparable to classical baselines. Marcandelli et al.\ \cite{marcandelli2025phqfno} propose a Partitioned Hybrid Quantum FNO. Papierz et al.\ \cite{papierz2026} replace part of the spectral channel mixing in an FNO for laser-processing simulation with a variational circuit. \emph{Our design differs:} the circuit does not implement the Fourier transform or spectral mixing; it is a small branch fed four summary numbers. It is not the model of \cite{marcandelli2025phqfno}. Data re-uploading follows \cite{perez2020reupload}; gradients use the parameter-shift rule \cite{mitarai2018qcl,schuld2019gradients}. Quantum models have also been applied to flood prediction: a hybrid classical--quantum model reported competitive training time and improved accuracy on river flood data \cite{grzesiak2024}, and a variational quantum physics-informed network for hydrology reported faster convergence and fewer parameters than a classical PINN while a Random Forest and a classical Bayesian network scored higher in accuracy \cite{hewage2026}. Those are data-driven classification or PINN settings, not operator learning on a validated solver. A brief search found no quantum-FNO study of 2D shallow water, but this is not a systematic review, and we make no novelty claim.
+
+\section{Classical Fourier Neural Operator}
+The normalised state is lifted to $W=20$ channels by a $1\times1$ convolution $P$. Each of four layers computes
+\begin{equation}
+v_{l+1}=\mathrm{GELU}\big(\mathcal F^{-1}(R_l\cdot\mathcal F v_l)+W_lv_l\big),
+\end{equation}
+where $\mathcal F$ is the 2D real FFT, $R_l$ a learned complex channel-mixing matrix on the 12 lowest modes per direction (two blocks for $\pm k_y$), and $W_l$ a $1\times1$ convolution (no GELU after layer 4). A two-layer $1\times1$ head predicts the \emph{change} in the normalised state, added to the input. The network has 464,099 parameters, is equivariant to periodic shifts (unit-tested), and with 60 epochs reached 0.55\% one-step error in an earlier phase.
+
+\section{Qiskit Circuit Architecture}
+Four qubits start in $|0000\rangle$. For each of two layers $\ell$: (1) $R_Y(x_q)$ encodes input $x_q$ on qubit $q$ (the same four inputs are re-uploaded in both layers); (2) trainable $R_Z(\alpha_{\ell q})$ then $R_Y(\beta_{\ell q})$ per qubit (16 weights); (3) a ring of CNOTs $\mathrm{CX}(q,q{+}1\bmod4)$. With $U_\ell=\mathrm{CX}_{\rm ring}\prod_qR_Y(\beta_{\ell q})R_Z(\alpha_{\ell q})\prod_qR_Y(x_q)$ the output is
+\begin{equation}
+z_q=\langle0000|U_1^\dagger U_2^\dagger Z_qU_2U_1|0000\rangle\in[-1,1].
+\end{equation}
+$R_Y(\phi)=\begin{psmallmatrix}\cos\frac\phi2&-\sin\frac\phi2\\\sin\frac\phi2&\cos\frac\phi2\end{psmallmatrix}$ rotates about the Bloch $y$-axis (number $\to$ superposition); $R_Z(\phi)=\mathrm{diag}(e^{-i\phi/2},e^{i\phi/2})$ shifts relative phase; CNOT flips the target when the control is 1 and creates inter-qubit correlations. The circuit has depth 14 (6 without CNOTs) with 16 $R_Y$, 8 $R_Z$ and 8 CNOT gates (Fig.~\ref{fig:circ}). It is a \texttt{qiskit.QuantumCircuit} \cite{qiskit} run on \texttt{AerSimulator} (statevector, double precision, exact expectation values, no shot noise or hardware noise).
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/circuit_with_cnot.png}\caption{The Qiskit circuit as drawn by Qiskit (simulator execution only).}\label{fig:circ}\end{figure}
+
+\emph{Gradients.} Each gate has its own parameter, so the parameter-shift rule is exact: $\partial z/\partial\phi=\frac12[z(\phi+\frac\pi2)-z(\phi-\frac\pi2)]$; input gradients sum both uses. All $1+2\cdot24=49$ circuits per sample go to Aer in one call, wrapped in a \texttt{torch.autograd.Function}. Gradients agreed with central finite differences ($<10^{-10}$) and with Qiskit Machine Learning \texttt{EstimatorQNN}+\texttt{TorchConnector} ($<10^{-6}$); the end-to-end gradient of the full network's loss with respect to the circuit weights matched finite differences to $6\times10^{-7}$ (relative). The custom wrapper was used because it was about 22 times faster per batch of 20 than the standard connector in a preliminary test (0.19 s versus 4.2 s).
+
+
+\section{Hybrid Integration}
+The branch sits between the last Fourier layer and the head (Fig.~\ref{fig:arch}). (1) A $1\times1$ convolution maps features to a summary field $s$; the magnitudes $f_k=|\hat s_k|/\mathrm{rms}(s)$ at four low modes $k\in\{(0,1),(1,0),(1,1),(-1,1)\}$ form the reduced feature (magnitudes keep shift-equivariance). (2) Encoding: $x_k=\pi\tanh(a_kf_k+b_k)$ with trainable $a_k$ (initialised at 4), $b_k$. (3) Core: four angles $\to$ four values in $[-1,1]$. (4) Fusion: gains $g=Ax+c$ (one per channel) give $v'=v+g\odot\mathrm{lowpass}(v)$, keeping $|k_y|\le2$, $0\le k_x\le2$. (5) The head predicts the change of state. The interface adds 129 shared parameters plus the core.
+\begin{figure}[t]\centering\includegraphics[width=0.75\columnwidth]{figures/architecture.png}\caption{Hybrid operator. Only the core differs between compared models.}\label{fig:arch}\end{figure}
+
+Only the core differs: \emph{FNO} (no branch); \emph{FNO+MLP} ($4\!\to\!8\!\to\!4$, tanh, 76 weights); \emph{FNO+Qiskit} (16 weights); \emph{FNO+Qiskit, no CNOT} (same gates without entanglers; each output then depends on one input only, unit-tested); \emph{FNO+matched} ($\tanh(xA)$, $A\in\mathbb R^{4\times4}$, 16 weights). The matched control equals the circuit in weight count and input/output range, not in function class, so it controls for ``a small nonlinear bottleneck,'' not for every circuit property.
+
+
+\subsection{Design rationale}
+Four choices shape what the branch can and cannot do. First, the circuit input uses \emph{magnitudes} of Fourier coefficients of a learned summary field. A periodic shift multiplies Fourier coefficients by a phase, which leaves magnitudes unchanged, so the whole network stays shift-equivariant, as the exact PDE on a periodic domain is. Second, the angle map $\pi\tanh(af+b)$ keeps every encoding angle in $(-\pi,\pi)$ and the scale $a$ is initialised at 4 so that typical normalised features spread over a useful part of the range. Third, the fusion $v'=v+g\odot\mathrm{lowpass}(v)$ is residual: if the gains $g$ were zero the network would reduce exactly to the plain FNO. The gains are initialised with small weights (standard deviation 0.1), so the branch starts as a modest perturbation of the baseline, and all branch models share the same starting weights outside their core. Fourth, the low-pass filter limits the branch to the largest scales, where a handful of global numbers can plausibly say something useful (for example, how energetic the large-scale flow is), but it cannot correct small-scale detail. These choices make the comparison fair but also limit the influence the quantum core can have; this is discussed below.
+
+\subsection{Why the circuit is a feature branch and not the Fourier layer}
+Quantum Fourier operators in the literature \cite{jain2023qfno,marcandelli2025phqfno} aim to carry out the spectral part of the operator on a quantum device. Those designs need many more qubits or partitioned processing and are not directly comparable to a four-qubit circuit. We chose a small branch because (i) four qubits can be simulated exactly and cheaply, so gradients are exact and results do not depend on shot noise; (ii) a separate branch allows exact classical controls (matched, MLP, no-entanglement); and (iii) it keeps the question narrow. The price is that our result speaks only about this branch design.
+
+\section{Dataset and Numerical Solver}
+\emph{Solver.} Finite volumes on a periodic grid, MUSCL reconstruction of $(h,u,v)$ with the monotonised-central limiter, Rusanov flux \cite{rusanov,toro}
+\begin{equation}
+F_{i+1/2}=\tfrac12[F(U_L)+F(U_R)]-\tfrac12s_{\max}(U_R-U_L),
+\end{equation}
+$s_{\max}=\max(|u_L|{+}\sqrt{gh_L},|u_R|{+}\sqrt{gh_R})$, SSP-RK2 stepping \cite{gst} with CFL 0.45, depth checked each stage (error, never clipping). Validation (limits set before testing): still water unchanged; mass/momentum drift $2\times10^{-16}$; the 1D dam break matches the exact Stoker solution \cite{stoker} with $L_1$ errors 1.70, 0.89, 0.39, 0.20\% at 50, 100, 200, 400 cells (order 1.05, expected at a shock); smooth-flow order about 2.4; a small wave matches the linear solution to 0.29\%; $x\leftrightarrow y$ symmetry exact.
+
+\emph{Data.} Initial depth is 1 plus one to three Gaussian bumps (height 0.05--0.2, width 0.06--0.12) with a smooth random velocity field (speed up to 0.1). Trajectories are solved on $128^2$, averaged to $64^2$, and stored at $t=0,0.1,\dots,0.5$: 200 training, 40 validation, 100 test trajectories (1000/200/500 one-step pairs), split by trajectory with disjoint seeds. Compared with a finer-grid solve, label error is 0.10\% (at $t{=}0.1$) to 0.54\% ($t{=}0.5$); model errors of that size cannot be distinguished from solver error. Seven shifted test sets (50 trajectories each, 30 for the finest grid) alter one factor: taller bumps, faster flow, narrower bumps, more bumps, $g=1.5$, and grids $32^2$ and $128^2$.
+
+
+
+\begin{table}[t]\centering\caption{Dataset statistics (float32 states at $64^2$).}\label{tab:data}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lcccc}\toprule Split & Trajectories & Pairs & Depth range & Max.\ Froude\\\midrule
+Train & 200 & 1000 & 0.902--1.341 & 0.146\\
+Validation & 40 & 200 & 0.925--1.240 & 0.138\\
+Test & 100 & 500 & 0.901--1.276 & 0.127\\\bottomrule
+\end{tabular}}\end{table}
+In all splits the data are finite and the largest drift of total mass is below $4\times10^{-9}$ (momentum drifts are below $2\times10^{-10}$), and the largest speed is 0.15. Because the maximum Froude number $|\mathbf u|/\sqrt{gh}$ is about 0.15, the flows are strongly subcritical and shock-free over the simulated time; the dam-break test is used only to validate the solver's shock handling. Training initial conditions have on average 1.97 bumps, bump heights from 0.051 to 0.200 (mean 0.126) and widths from 0.060 to 0.120. Label error from the finer-grid comparison grows with time: 0.10, 0.21, 0.32, 0.43 and 0.54\% at $t=0.1,\dots,0.5$.
+
+\emph{Harder data (Experiment B).} Experiment A turned out to be easy: the FNO error (0.8\% after 30 epochs) is close to the label error, so a benefit of the branch could hardly show. We therefore generated a second dataset with the same solver, grid, times and split sizes but with 2 to 5 bumps of height 0.2 to 0.5 and width 0.04 to 0.09 and an initial speed up to 0.4, so that waves steepen within $t=0.5$ (the median largest depth gradient grows from $t=0$ to $0.5$ by a factor between 1.2 and 1.6 in the three splits, whereas it shrinks to 0.56 in Experiment A, where waves flatten). Pass limits were written first (\texttt{docs/phase10\_pass\_limits.md}): all values finite with depth between 0.66 and 1.81 in training (minimum 0.56 in validation), drift of mass and momentum below $4\times10^{-9}$, no seed overlap with any other split, exact regeneration, and label error (compared with a twice finer solver) of 0.34, 0.79, 1.56, 2.57, 3.62\% at $t=0.1,\dots,0.5$ (below the 5\% limit). The largest Froude number is 0.53 (we had estimated 0.3 beforehand). Seven shifted test sets follow the same pattern as in Experiment A, with ranges shifted beyond the hard training range (taller bumps 0.45--0.7, faster flow 0.4--0.6, narrower 0.025--0.04, 6--9 bumps, $g=1.5$, grids $32^2$ and $128^2$).
+
+\begin{table}[t]\centering\caption{Solver validation (pass limits were written before the tests).}\label{tab:solval}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lll}\toprule Test & Measured & Limit type\\\midrule
+Still water & unchanged & exact\\
+Mass and momentum drift & $2\times10^{-16}$ & rounding\\
+Dam break vs.\ Stoker \cite{stoker}, $L_1$ (50/100/200/400 cells) & 1.70/0.89/0.39/0.20\% & decreasing\\
+Observed order at the shock & 1.05 & $\approx1$\\
+Smooth flow, observed order & about 2.4 & $\approx2$\\
+Small wave vs.\ linear solution & 0.29\% & small\\
+$x\leftrightarrow y$ swap & exact & exact\\
+Energy increase & none & none allowed\\
+Deep depression, min.\ depth & stays $>0$ (start 0.109) & positive\\\bottomrule
+\end{tabular}}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/dam_break.png}\caption{One-dimensional dam break at $t=0.1$: exact solution and solver output at two resolutions.}\label{fig:dam}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/samples.png}\caption{Example training trajectories from the generated dataset (simulated, not observed data).}\label{fig:samples}\end{figure}
+
+\section{Experimental Setup}
+\emph{Two experiments.} Experiment A: smooth data, 30 epochs, 6 seeds, 5 models (FNO, MLP, Qiskit, Qiskit without CNOT, matched classical). Experiment B: harder data, 60 epochs, 8 seeds, 4 models (the MLP was dropped to save compute because it was secondary). Before Experiment B, a pilot on separate seeds (100--101) used only validation data to fix the training length and a learning-rate multiplier for the core weights (Section~\ref{sec:pilot}); the same rules and statistics were applied in both experiments. The text below describes Experiment A; Experiment B differs only as stated.
+
+All five models used identical splits, optimiser (Adam, lr $3\times10^{-3}$, cosine decay, batch 20), 30 epochs, relative-$L_2$ loss, no per-model tuning, and the lowest-validation checkpoint. For each seed, backbone and interface start from identical weights and batches are identically ordered. Seeds 0 to 5 were used. The protocol, including the outcome rules, was written before training (\texttt{docs/phase7\_protocol.md}). Primary comparisons (paired by seed): Qiskit vs.\ FNO, vs.\ matched, vs.\ no-CNOT, with Holm correction over the three; MLP is secondary. Outcome rules, with a $\pm5\%$ margin (a judgement, not a physical constant): \emph{improvement} if better by $\ge5\%$ against all three with Holm $p<0.05$; \emph{worse} if worse by $\ge5\%$ than the FNO with Holm $p<0.05$; \emph{no measurable difference} if all three 95\% intervals lie within $\pm5\%$; otherwise \emph{inconclusive}. Software: Python 3.13, PyTorch 2.15.0, Qiskit 2.6.3, Qiskit Aer 0.18.4, Qiskit Machine Learning 0.9.1 (cross-check only), NumPy 2.5.3, SciPy 1.18.1; a 2-core CPU, no GPU; two runs shared the cores (one thread each). No quantum hardware was used.
+
+
+\subsection{Evaluation metrics}
+Besides $\relL$ (Section~\ref{sec:problem}), we report per-variable mean squared error $\mathrm{MSE}_c=\frac{1}{N}\sum_i\lVert\hat q_c^{(i)}-q_c^{(i)}\rVert_2^2/(n_xn_y)$ and its square root (RMSE), computed on $h-1$, $u$ and $v$ in physical units. The mass-conservation indicator is the largest relative difference between the domain-mean depth of the predicted and true state over the five rollout steps, averaged over trajectories. It measures drift of total mass, which the solver conserves to rounding error and no neural model enforces. All errors are for 500 test pairs (100 trajectories $\times$ 5 time steps).
+
+\subsection{Baseline results of the earlier phase}
+Before the five-model comparison, the classical FNO was trained for 60 epochs with three seeds. It reached $0.55\pm0.02\%$ one-step error ($h{-}1$: 0.55, $u$: 0.58, $v$: 0.56\%) against 82.26\% for no change and 2.91\% for the linear-wave formula; rollout errors were 0.55, 0.88, 1.09, 1.34 and 1.53\% at $t=0.1,\dots,0.5$. These baseline figures come from a different budget (60 epochs rather than 30) and are therefore \emph{not} mixed into the comparison tables.
+
+\begin{table}[t]\centering\caption{Configuration shared by all models.}\label{tab:config}\scriptsize
+\begin{tabular}{ll}\toprule Item & Value\\\midrule
+Grid / time step between states & $64\times64$ / 0.1\\
+Solver grid / CFL / gravity & $128\times128$ / 0.45 / 1\\
+FNO width, modes, layers, head width & 20, 12, 4, 64\\
+Optimiser, learning rate & Adam, $3\times10^{-3}$ cosine decay\\
+Batch size, epochs & 20, 30\\
+Loss & relative $L_2$ on normalised channels\\
+Seeds & 0--5\\
+Checkpoint & lowest validation loss\\
+Circuit & 4 qubits, 2 layers, 16 weights\\
+Simulator & Aer statevector, double, exact\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Results: Experiment A (Smooth Data)}
+\begin{table*}[t]\centering\caption{One-step test error, 6 seeds (mean, SD, 95\% $t$-interval). RMSE of $h-1$ and mean-depth drift of the 5-step rollout are in units of $10^{-4}$. Parameters include the shared interface.}\label{tab:acc}
+\begin{tabular}{lrrrrrrr}\toprule
+Model & Params & Core & Rel.\ $L_2$ (\%) & SD & 95\% CI & RMSE$_h$ & Mean-depth drift\\\midrule
+FNO & 464,099 & 0 & 0.807 & 0.033 & [0.772, 0.841] & 2.77 & 1.10 \\
+FNO+MLP & 464,304 & 76 & 0.812 & 0.032 & [0.778, 0.845] & 2.80 & 1.10 \\
+FNO+Qiskit & 464,244 & 16 & 0.810 & 0.032 & [0.776, 0.843] & 2.77 & 1.16 \\
+FNO+Qiskit, no CNOT & 464,244 & 16 & 0.814 & 0.030 & [0.782, 0.845] & 2.78 & 1.16 \\
+FNO+matched & 464,244 & 16 & 0.812 & 0.035 & [0.775, 0.848] & 2.80 & 1.12 \\
+\bottomrule\end{tabular}\end{table*}
+
+Table~\ref{tab:acc} shows all models within 0.01 percentage points on average, far less than the seed-to-seed standard deviation (about 0.03). Fig.~\ref{fig:seeds} shows each seed: ordering between models changes from seed to seed.
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/paired_seeds.png}\caption{Test error per seed (grey) and mean with 95\% CI.}\label{fig:seeds}\end{figure}
+
+
+\begin{table}[t]\centering\caption{One-step test error (rel.\ $L_2$, \%) for every seed and model; rows share initial backbone weights and batch order.}\label{tab:perseed}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lccccc}\toprule Seed & FNO & FNO+MLP & FNO+Qiskit & Qiskit, no CNOT & FNO+matched\\\midrule
+0 & 0.774 & 0.802 & 0.789 & 0.780 & 0.795 \\
+1 & 0.804 & 0.791 & 0.806 & 0.827 & 0.785 \\
+2 & 0.792 & 0.789 & 0.787 & 0.786 & 0.801 \\
+3 & 0.784 & 0.789 & 0.797 & 0.809 & 0.782 \\
+4 & 0.864 & 0.867 & 0.872 & 0.863 & 0.869 \\
+5 & 0.823 & 0.833 & 0.808 & 0.817 & 0.840 \\
+\bottomrule\end{tabular}}\end{table}
+Table~\ref{tab:perseed} lists the raw numbers behind Table~\ref{tab:acc}. The spread across seeds (0.77 to 0.87\% for the FNO) is larger than the spread across models within a seed, and no model is best in every seed.
+
+\begin{table}[t]\centering\caption{Per-variable one-step test error (rel.\ $L_2$ in \%, and MSE), mean over seeds. $h{-}1$ is the depth deviation from rest.}\label{tab:pervar}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lcccccc}\toprule Model & $h{-}1$ & $u$ & $v$ & MSE $h{-}1$ & MSE $u$ & MSE $v$\\\midrule
+FNO & 0.773 & 0.867 & 0.839 & 7.71e-08 & 6.18e-08 & 5.52e-08 \\
+FNO+MLP & 0.782 & 0.870 & 0.845 & 7.85e-08 & 6.19e-08 & 5.56e-08 \\
+FNO+Qiskit & 0.776 & 0.872 & 0.840 & 7.69e-08 & 6.23e-08 & 5.51e-08 \\
+FNO+Qiskit, no CNOT & 0.779 & 0.874 & 0.848 & 7.71e-08 & 6.24e-08 & 5.61e-08 \\
+FNO+matched & 0.781 & 0.871 & 0.844 & 7.83e-08 & 6.23e-08 & 5.54e-08 \\
+\bottomrule\end{tabular}}\end{table}
+Depth, $u$ and $v$ behave alike across models (Table~\ref{tab:pervar}); the quantum branch does not help any single variable.
+
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/validation_curves.png}\caption{Validation error against epoch, mean over seeds. Curves are still falling at epoch 30 for all models.}\label{fig:val}\end{figure}
+Validation curves for all five models almost coincide (Fig.~\ref{fig:val}). They have not flattened by epoch 30, which is why we describe the models as not converged.
+
+\begin{table}[t]\centering\caption{Rollout error (rel.\ $L_2$, \%) by time, mean over seeds.}\label{tab:roll}\small
+\begin{tabular}{lccccc}\toprule Model & 0.1 & 0.2 & 0.3 & 0.4 & 0.5\\\midrule
+FNO & 0.81 & 1.33 & 1.67 & 2.04 & 2.31 \\
+FNO+MLP & 0.81 & 1.33 & 1.68 & 2.06 & 2.32 \\
+FNO+Qiskit & 0.81 & 1.33 & 1.67 & 2.04 & 2.31 \\
+FNO+Qiskit, no CNOT & 0.81 & 1.34 & 1.68 & 2.05 & 2.31 \\
+FNO+matched & 0.81 & 1.33 & 1.68 & 2.06 & 2.32 \\
+\bottomrule\end{tabular}\end{table}
+Errors grow roughly linearly in time for every model (Table~\ref{tab:roll}, Fig.~\ref{fig:roll}); intervals overlap at all horizons. Mean-depth drift is of order $10^{-4}$ for all models; none of the models enforces conservation.
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/rollout_error.png}\caption{Rollout error against time.}\label{fig:roll}\end{figure}
+
+
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/prediction_height.png}\caption{Example rollout of the depth deviation $h-1$ for a test trajectory, from the classical FNO baseline of the earlier phase (60 epochs, not one of the 30 runs compared here). Top: solver; middle: FNO; bottom: absolute error.}\label{fig:pred}\end{figure}
+
+\begin{table}[t]\centering\caption{Generalisation: one-step rel.\ $L_2$ (\%), mean over seeds. Last column: FNO+Qiskit vs.\ FNO, relative difference \% with 95\% CI (exploratory, uncorrected).}\label{tab:gen}\resizebox{\columnwidth}{!}{\begin{tabular}{lcccc}\toprule Set & FNO & Qiskit & Matched & Diff.\\\midrule
+In-distribution test & 0.807 & 0.810 & 0.812 & +0.4 [$-$1.1, +1.9] \\
+Taller bumps & 2.909 & 2.902 & 2.936 & $-$0.2 [$-$1.6, +1.1] \\
+Faster flow & 2.655 & 2.646 & 2.647 & $-$0.4 [$-$1.2, +0.5] \\
+Narrower bumps & 1.935 & 1.954 & 1.980 & +1.0 [+0.2, +1.8] \\
+More bumps & 1.374 & 1.374 & 1.387 & +0.0 [$-$1.4, +1.4] \\
+Gravity $g=1.5$ & 25.355 & 25.354 & 25.355 & $-$0.0 [$-$0.0, +0.0] \\
+Grid $32^2$ & 0.781 & 0.785 & 0.788 & +0.5 [$-$0.9, +1.9] \\
+Grid $128^2$ & 0.834 & 0.838 & 0.842 & +0.5 [$-$1.3, +2.4] \\
+\bottomrule\end{tabular}}\end{table}
+On the taller-bump, faster-flow, narrower-bump and more-bump sets errors rise to 1.4--2.9\% (Table~\ref{tab:gen}); on other grid sizes they stay near 0.8\%. Models remain similar to each other. With $g=1.5$ (not an input) every model fails (about 25\%), as expected. The only interval excluding zero is for narrower bumps (+1.0\% worse for the quantum model); it is one of seven exploratory, uncorrected comparisons, so we do not interpret it as an effect.
+
+\begin{table}[t]\centering\caption{Cost. Training minutes (two runs sharing 2 cores), training step and inference timings were measured alone on 2 threads, batch 20 at $64^2$ (inference for 1 state and for 20).}\label{tab:cost}\resizebox{\columnwidth}{!}{\begin{tabular}{lrrrrr}\toprule Model & Train min & Step ms & Inf.\ 1 ms & Inf.\ 20 ms & Circuits\\\midrule
+FNO & 6.4 & 135 & 5.1 & 40 & 0 \\
+FNO+MLP & 7.4 & 159 & 7.2 & 49 & 0 \\
+FNO+Qiskit & 11.9 & 347 & 9.4 & 48 & 1,476,000 \\
+FNO+Qiskit, no CNOT & 11.8 & 336 & 8.7 & 54 & 1,476,000 \\
+FNO+matched & 7.3 & 161 & 7.6 & 50 & 0 \\
+\bottomrule\end{tabular}}\end{table}
+The quantum models are about 2.6 times slower per training step; each run executed over a million simulated circuits (Table~\ref{tab:cost}). This cost is a classical-simulator cost and says nothing about hardware.
+
+
+\begin{table*}[t]\centering\caption{Rollout error (rel.\ $L_2$, \%) with 95\% $t$-interval half-widths over seeds.}\label{tab:rollci}\small
+\begin{tabular}{lccccc}\toprule Model & $t=0.1$ & 0.2 & 0.3 & 0.4 & 0.5\\\midrule
+FNO & 0.81$\pm$0.02 & 1.33$\pm$0.05 & 1.67$\pm$0.06 & 2.04$\pm$0.08 & 2.31$\pm$0.09 \\
+FNO+MLP & 0.81$\pm$0.03 & 1.33$\pm$0.05 & 1.68$\pm$0.07 & 2.06$\pm$0.07 & 2.32$\pm$0.08 \\
+FNO+Qiskit & 0.81$\pm$0.03 & 1.33$\pm$0.04 & 1.67$\pm$0.06 & 2.04$\pm$0.07 & 2.31$\pm$0.08 \\
+FNO+Qiskit, no CNOT & 0.81$\pm$0.03 & 1.34$\pm$0.04 & 1.68$\pm$0.06 & 2.05$\pm$0.07 & 2.31$\pm$0.09 \\
+FNO+matched & 0.81$\pm$0.03 & 1.33$\pm$0.06 & 1.68$\pm$0.08 & 2.06$\pm$0.09 & 2.32$\pm$0.09 \\
+\bottomrule\end{tabular}\end{table*}
+\begin{table*}[t]\centering\caption{Generalisation, one-step rel.\ $L_2$ (\%), all five models, mean over seeds (exploratory).}\label{tab:genfull}\small
+\begin{tabular}{lccccc}\toprule Set & FNO & FNO+MLP & FNO+Qiskit & Qiskit, no CNOT & FNO+matched\\\midrule
+In-distribution test & 0.807 & 0.812 & 0.810 & 0.814 & 0.812 \\
+Taller bumps & 2.909 & 2.904 & 2.902 & 2.904 & 2.936 \\
+Faster flow & 2.655 & 2.652 & 2.646 & 2.640 & 2.647 \\
+Narrower bumps & 1.935 & 1.975 & 1.954 & 1.956 & 1.980 \\
+More bumps & 1.374 & 1.382 & 1.374 & 1.376 & 1.387 \\
+Gravity $g=1.5$ & 25.355 & 25.358 & 25.354 & 25.357 & 25.355 \\
+Grid $32^2$ & 0.781 & 0.787 & 0.785 & 0.790 & 0.788 \\
+Grid $128^2$ & 0.834 & 0.840 & 0.838 & 0.841 & 0.842 \\
+\bottomrule\end{tabular}\end{table*}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/generalisation.png}\caption{Generalisation errors by test set and model (from the same data as Table~\ref{tab:genfull}).}\label{fig:gen}\end{figure}
+No-learning references on the in-distribution test set are 82.3\% (no change) and 2.91\% (linear-wave formula).
+
+
+\section{Results: Experiment B (Harder Data)}
+\subsection{Pilot}\label{sec:pilot}
+The pilot used seeds 100 and 101 only and validation error only (test data were used once, for the headroom check described below). \emph{Headroom:} the FNO trained for 30 epochs reached 1.73\% one-step test error, 5.1 times the 0.34\% label error at $t=0.1$, above the pass limit of 3 times. \emph{Training length:} validation error of the FNO was 1.85, 1.47, 1.27\% after 30, 60 and 100 epochs. Neither step improved by less than 5\%, so the pre-set cap of 60 epochs (compute) was used and training remained unfinished. \emph{Circuit learning rate:} the circuit weights had gradients about 100 times smaller than the backbone's, so we tried multiplying the core learning rate by 1, 10 and 100 for both the quantum and the matched classical model (Table~\ref{tab:pilotlr}). Validation errors differed by less than 1\%, and by the tie rule the multiplier 1 (ordinary training) was used. Hence, in this pilot, the small circuit gradient did not limit accuracy.
+\begin{table}[t]\centering\caption{Pilot: mean validation rel.\ $L_2$ (\%) over 2 seeds against the learning-rate multiplier of the core weights (30 epochs).}\label{tab:pilotlr}\small
+\begin{tabular}{lccc}\toprule Model & $\times1$ & $\times10$ & $\times100$\\\midrule
+FNO+Qiskit & 1.892 & 1.881 & 1.881 \\
+FNO+matched & 1.899 & 1.887 & 1.889 \\
+\bottomrule\end{tabular}\end{table}
+
+\subsection{Accuracy}
+\begin{table*}[t]\centering\caption{Experiment B: one-step test error, 8 seeds (mean, SD, 95\% $t$-interval); RMSE in units of $10^{-3}$, mean-depth drift of the rollout in units of $10^{-4}$.}\label{tab:hacc}
+\begin{tabular}{lcccccccc}\toprule
+Model & Rel.\ $L_2$ (\%) & SD & 95\% CI & RMSE$_h$ & RMSE$_u$ & RMSE$_v$ & Mean-depth drift\\\midrule
+FNO & 1.388 & 0.042 & [1.352, 1.423] & 1.92 & 1.53 & 1.50 & 3.97 \\
+FNO+Qiskit & 1.392 & 0.038 & [1.360, 1.423] & 1.93 & 1.53 & 1.50 & 4.01 \\
+FNO+Qiskit, no CNOT & 1.393 & 0.037 & [1.361, 1.424] & 1.93 & 1.53 & 1.50 & 4.10 \\
+FNO+matched & 1.397 & 0.041 & [1.363, 1.431] & 1.94 & 1.54 & 1.51 & 4.07 \\
+\bottomrule\end{tabular}\end{table*}
+Table~\ref{tab:hacc} shows the same picture as Experiment A at a higher error level. No-change prediction scores 85.6\% and the linear-wave formula 10.76\%, so all neural models are about eight times better than the physics-based reference. The FNO error is about 4.1 times the label error at $t=0.1$, so there is now room for a benefit to appear. All four models are within 0.01 percentage points, far below the seed-to-seed SD (about 0.04). Rollout errors (Table~\ref{tab:hroll}, Fig.~\ref{fig:hroll}) are also indistinguishable.
+\begin{table}[t]\centering\caption{Experiment B: rollout rel.\ $L_2$ error (\%) with 95\% interval half-widths.}\label{tab:hroll}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lccccc}\toprule Model & $t=0.1$ & 0.2 & 0.3 & 0.4 & 0.5\\\midrule
+FNO & 0.96$\pm$0.04 & 1.52$\pm$0.06 & 2.08$\pm$0.07 & 2.76$\pm$0.09 & 3.55$\pm$0.10 \\
+FNO+Qiskit & 0.96$\pm$0.03 & 1.52$\pm$0.06 & 2.08$\pm$0.07 & 2.76$\pm$0.07 & 3.56$\pm$0.09 \\
+FNO+Qiskit, no CNOT & 0.97$\pm$0.03 & 1.52$\pm$0.05 & 2.09$\pm$0.06 & 2.76$\pm$0.07 & 3.56$\pm$0.08 \\
+FNO+matched & 0.97$\pm$0.04 & 1.53$\pm$0.06 & 2.10$\pm$0.07 & 2.78$\pm$0.08 & 3.58$\pm$0.10 \\
+\bottomrule\end{tabular}}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/hard_rollout_error.png}\caption{Experiment B: rollout error against time.}\label{fig:hroll}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/hard_paired_seeds.png}\caption{Experiment B: test error per seed (grey) and mean with 95\% CI.}\label{fig:hseeds}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/hard_validation_curves.png}\caption{Experiment B: validation error against epoch (mean over seeds, 60 epochs).}\label{fig:hval}\end{figure}
+
+\subsection{Paired statistics}
+\begin{table}[t]\centering\caption{Experiment B: FNO+Qiskit vs.\ comparison model, one-step test error, relative difference (\%) of the comparison model's mean (negative favours quantum), Holm over three comparisons.}\label{tab:hstat}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lccccrr}\toprule vs. & Rel.\ diff. & 95\% CI & Wins & $p_t$ & $p_{\rm Holm}$ & $p_W$\\\midrule
+FNO & +0.3 & [$-$0.2, +0.8] & 2/8 & 0.189 & 0.482 & 0.148 \\
+FNO+matched & $-$0.4 & [$-$0.9, +0.2] & 7/8 & 0.161 & 0.482 & 0.148 \\
+FNO+Qiskit, no CNOT & $-$0.1 & [$-$0.6, +0.4] & 5/8 & 0.773 & 0.773 & 0.844 \\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[t]\centering\caption{Experiment B: per-seed paired differences (percentage points): FNO+Qiskit minus the model named.}\label{tab:hpd}\scriptsize
+\begin{tabular}{lccc}\toprule Seed & vs.\ FNO & vs.\ matched & vs.\ no-CNOT\\\midrule
+0 & +0.005 & $-$0.005 & $-$0.010 \\
+1 & +0.005 & $-$0.004 & $-$0.007 \\
+2 & $-$0.011 & $-$0.011 & $-$0.004 \\
+3 & +0.015 & $-$0.003 & $-$0.002 \\
+4 & +0.004 & $-$0.007 & +0.006 \\
+5 & $-$0.003 & $-$0.020 & $-$0.010 \\
+6 & +0.007 & $-$0.005 & +0.008 \\
+7 & +0.012 & +0.013 & +0.012 \\
+Mean & +0.0042 & $-$0.0051 & $-$0.0009 \\
+\bottomrule\end{tabular}\end{table}
+Outcome by the pre-set rules: \textbf{NO MEASURABLE DIFFERENCE (all intervals inside $\pm$5\%)}. The intervals in Table~\ref{tab:hstat} are about $\pm0.5\%$ wide; no Holm-corrected $p$ is below 0.05. The standard deviation of the per-seed relative difference (quantum vs.\ FNO) is 0.59 percentage points; a true difference of 1\% would need about 4 seeds and 0.5\% about 12 seeds to detect at 80\% power (normal approximation from our own seed spread). With 8 seeds, a relative difference of about 1\% or larger can therefore be excluded, which is much tighter than in Experiment A.
+
+\subsection{Generalisation and cost}
+\begin{table*}[t]\centering\caption{Experiment B: one-step rel.\ $L_2$ (\%) on the in-distribution test set and shifted sets, mean over seeds; last column is FNO+Qiskit vs.\ FNO, relative difference \% with 95\% CI (exploratory, uncorrected).}\label{tab:hgen}\small
+\begin{tabular}{lcccccc}\toprule Set & FNO & FNO+Qiskit & Qiskit, no CNOT & FNO+matched & Diff.\\\midrule
+In-distribution test & 1.388 & 1.392 & 1.393 & 1.397 & +0.3 [$-$0.2, +0.8] \\
+Taller bumps & 3.203 & 3.214 & 3.213 & 3.226 & +0.3 [$-$0.2, +0.9] \\
+Faster flow & 3.868 & 3.875 & 3.872 & 3.886 & +0.2 [$-$0.2, +0.6] \\
+Narrower bumps & 2.919 & 2.930 & 2.931 & 2.937 & +0.4 [+0.0, +0.7] \\
+More bumps & 2.381 & 2.390 & 2.392 & 2.400 & +0.4 [$-$0.1, +1.0] \\
+Gravity $g=1.5$ & 28.551 & 28.549 & 28.547 & 28.552 & $-$0.0 [$-$0.0, +0.0] \\
+Grid $32^2$ & 1.345 & 1.350 & 1.350 & 1.354 & +0.4 [$-$0.1, +0.8] \\
+Grid $128^2$ & 2.278 & 2.282 & 2.283 & 2.288 & +0.2 [$-$0.1, +0.4] \\
+\bottomrule\end{tabular}\end{table*}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/hard_generalisation.png}\caption{Experiment B: generalisation errors by test set and model.}\label{fig:hgen}\end{figure}
+Errors rise to 2.4--3.9\% on the shifted sets with more extreme waves, 2.3\% at the finer $128^2$ grid and stay at 1.3\% at the coarser grid; the means of the models remain within about 0.5\% of each other everywhere. With $g=1.5$ (not a model input) every model fails (about 29\%), and no model has any mechanism to learn from data about the gravity value. The quantum model is nominally slightly worse than the FNO in most sets, with intervals that include or barely touch zero, and all mean differences are below 0.5\%; with eight uncorrected comparisons we draw no conclusion from this.
+\begin{table}[t]\centering\caption{Experiment B: cost. Training minutes per run (60 epochs, two runs sharing 2 cores); step and inference timings from the separate benchmark (batch 20 at $64^2$; the benchmark was run once, with the same architectures and shapes, and is shared with Experiment A).}\label{tab:hcost}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lrrrrr}\toprule Model & Train min & Step ms & Inf.\ 1 ms & Inf.\ 20 ms & Circuits\\\midrule
+FNO & 12.6 & 135 & 5.1 & 40 & 0 \\
+FNO+Qiskit & 22.6 & 347 & 9.4 & 48 & 2,952,000 \\
+FNO+Qiskit, no CNOT & 23.0 & 336 & 8.7 & 54 & 2,952,000 \\
+FNO+matched & 14.3 & 161 & 7.6 & 50 & 0 \\
+\bottomrule\end{tabular}}\end{table}
+
+\subsection{Physical validation of Experiment B models}
+Protocol and limits were written before running (\texttt{docs/stage2\_protocol.md}). For the 5-step rollout on the test set we measured, at $t=0.5$, the relative error of total mass and energy, the smallest predicted depth, and two symmetry checks. Table~\ref{tab:phys} shows no model preserves conservation by construction, since none is built in; the errors are of order $10^{-4}$ and equal across models to within seed spread. All predicted depths stay positive. The pre-set limit for translation equivariance (relative difference below $10^{-4}$ after a periodic shift) was met with margin by all 32 models. The $x$--$y$ swap error (measured only, no limit) is about 1.4\% for every model: the networks are not swap-symmetric, which we report rather than hide. In short, the quantum branch neither improved nor harmed these physical diagnostics.
+\begin{table}[t]\centering\caption{Physical diagnostics at $t=0.5$, Experiment B, 8 seeds. Mass and energy: mean relative error ($\times10^{-4}$). Min.\ depth: smallest value over all seeds. Shift: largest relative difference after a periodic shift. Swap: mean relative $x$--$y$ swap error.}\label{tab:phys}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lrrrrr}\toprule Model & Mass & Energy & Min.\ depth & Shift & Swap\\\midrule
+FNO & 3.64 & 7.04 & 0.61 & 2.3e-07 & 0.0139 \\
+FNO+Qiskit & 3.67 & 7.08 & 0.61 & 2.3e-07 & 0.0139 \\
+FNO+Qiskit, no CNOT & 3.77 & 7.23 & 0.61 & 2.3e-07 & 0.0140 \\
+FNO+matched & 3.75 & 7.25 & 0.61 & 2.3e-07 & 0.0140 \\
+\bottomrule\end{tabular}}\end{table}
+
+\subsection{Sensitivity of trained circuits to sampling and gate noise}\label{sec:noise}
+This is an \emph{inference-only} test, not noise-aware training and not hardware. For seeds 0--3 of Experiment B the already trained quantum and no-entanglement models were re-evaluated on the test set with the circuit executed (a) with finite shots (100, 1\,000, 10\,000) and (b) with a depolarising noise model in Aer (one-qubit error $p$, CNOT error $10p$, $p=10^{-4},10^{-3},10^{-2}$, exact density-matrix expectations), and (c) both. Three sanity checks were set first: the noisy evaluator without noise equals the statevector (checked to $10^{-10}$), the shot error falls with slope $-0.5\pm0.1$ in the shot count, and depolarising noise shrinks $|\langle Z\rangle|$; all passed, and the noiseless re-evaluation of every trained model reproduced its stored error (largest relative difference 0e+00). Table~\ref{tab:noise} gives the change in one-step error relative to the noiseless value. Changes are at most 0.12\% except at 100 shots and at $p=10^{-2}$ (largest single change 1.0\%), and are of the same size for the model without entangling gates. This is expected only because the branch contributes a small correction; the test says the accuracy of the trained model does not depend on exact expectation values, not that a quantum device would reproduce it. We did not test hardware, other noise types, or training under noise.
+\begin{table}[t]\centering\caption{Change in one-step test error (\%, relative to noiseless) of trained circuits under shots and depolarising noise; seeds 0--3. ``Max'' is the largest absolute change over seeds.}\label{tab:noise}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lcccc}\toprule & \multicolumn{2}{c}{FNO+Qiskit} & \multicolumn{2}{c}{no CNOT}\\ Condition & Mean & Max & Mean & Max\\\midrule
+100 shots & +0.244 & 0.667 & +0.055 & 0.097 \\
+1,000 shots & +0.034 & 0.100 & +0.007 & 0.012 \\
+10,000 shots & +0.003 & 0.013 & +0.001 & 0.003 \\
+p=1e-4 & $-$0.001 & 0.002 & $-$0.000 & 0.000 \\
+p=1e-3 & $-$0.008 & 0.016 & +0.001 & 0.008 \\
+p=1e-2 & +0.207 & 0.970 & +0.132 & 0.559 \\
+p=1e-3, 1,000 shots & +0.027 & 0.112 & +0.009 & 0.018 \\
+\bottomrule\end{tabular}}\end{table}
+
+\section{Statistical Analysis}
+For each comparison, we computed per-seed differences (paired by seed), their mean, a 95\% $t$-interval ($n=6$, so $t_{0.975,5}=2.571$), a paired $t$-test and a Wilcoxon signed-rank test. With six seeds the smallest attainable two-sided Wilcoxon $p$ is $2/2^6=0.031$. Holm correction was applied to the three primary $t$-test $p$-values.
+\begin{table}[t]\centering\caption{Per-seed paired differences in one-step rel.\ $L_2$ (percentage points): FNO+Qiskit minus the model named. Negative favours the quantum model.}\label{tab:pdiff}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lcccc}\toprule Seed & vs.\ FNO & vs.\ matched & vs.\ no-CNOT & vs.\ MLP\\\midrule
+0 & +0.015 & $-$0.006 & +0.009 & $-$0.014 \\
+1 & +0.003 & +0.022 & $-$0.021 & +0.015 \\
+2 & $-$0.005 & $-$0.014 & +0.001 & $-$0.002 \\
+3 & +0.013 & +0.014 & $-$0.012 & +0.007 \\
+4 & +0.008 & +0.003 & +0.009 & +0.004 \\
+5 & $-$0.016 & $-$0.033 & $-$0.009 & $-$0.025 \\
+Mean & +0.0029 & $-$0.0023 & $-$0.0041 & $-$0.0023 \\
+\bottomrule\end{tabular}}\end{table}
+\emph{Procedure.} Differences are computed seed by seed (Table~\ref{tab:pdiff}), so the shared initialisation and batch order cancel part of the training noise. The 95\% interval is $\bar d\pm t_{0.975,n-1}\,s_d/\sqrt n$. Holm's step-down correction sorts the three primary $p$-values $p_{(1)}\le p_{(2)}\le p_{(3)}$ and multiplies them by $3,2,1$ respectively (enforcing monotonicity, capped at 1). The Wilcoxon test is reported as a distribution-free check; with $n=6$ it has little power.
+\begin{table}[t]\centering\caption{Quantum vs.\ comparison model, one-step test error. Rel.\ diff.\ in \% of the comparison model's mean (negative favours quantum).}\label{tab:stat}\resizebox{\columnwidth}{!}{\begin{tabular}{lccccrr}\toprule vs. & Rel.\ diff. & 95\% CI & Wins & $p_t$ & $p_{\rm Holm}$ & $p_W$\\\midrule
+FNO & +0.4 & [$-$1.1, +1.9] & 2/6 & 0.571 & 1.000 & 0.688 \\
+FNO+matched & $-$0.3 & [$-$2.8, +2.3] & 3/6 & 0.785 & 1.000 & 1.000 \\
+FNO+Qiskit, no CNOT & $-$0.5 & [$-$2.1, +1.1] & 3/6 & 0.448 & 1.000 & 0.438 \\
+FNO+MLP (secondary) & $-$0.3 & [$-$2.2, +1.6] & 3/6 & 0.719 & -- & 1.000 \\
+\bottomrule\end{tabular}}\end{table}
+Outcome by the pre-set rules: \textbf{NO MEASURABLE DIFFERENCE (all intervals inside $\pm$5\%)}. The intervals are narrow enough to exclude differences larger than about 3\% in this setting, but not smaller ones. Smaller differences cannot be resolved with six seeds; they would also be comparable to the label error (0.1--0.5\%).
+
+
+\emph{Sensitivity.} The standard deviation of the per-seed relative difference (quantum vs.\ FNO) is 1.43 percentage points. With a normal approximation ($\alpha=0.05$, 80\% power) detecting a true relative difference of 2\% would need about 6 seeds, 1\% about 18 seeds and 0.5\% about 66 seeds (this is an estimate from our own seed spread, not a new experiment). This is why we call six seeds sufficient to exclude differences of roughly 3\% or more, but not smaller ones.
+
+\emph{Multiple comparisons.} Three primary comparisons were Holm-corrected. The secondary MLP comparison and the seven generalisation comparisons were not corrected and are descriptive.
+
+\section{Discussion}
+\emph{What was found.} In both experiments the Qiskit branch neither helped nor hurt accuracy and was not distinguishable from a 16-weight classical branch or from the same circuit without entanglement (and, in Experiment A, from a 76-weight MLP). Hence entanglement gave no measurable benefit here. The second experiment matters because the first could be criticised as too easy: in Experiment B the FNO error is about four times the label error, training is longer, there are more seeds, and the intervals shrink to about $\pm0.5\%$, yet the conclusion does not change.
+
+\emph{Possible reasons (hypotheses, not tested causes).} (i) The branch sees only four numbers per sample, so it can at most apply a smooth four-parameter correction to the features, small compared with the 464k-parameter backbone. This remains our main hypothesis; changing the branch's input and placement is the natural next test. (ii) The small circuit gradient (about 100 times below the backbone's at initialisation) was tested directly in the pilot and was \emph{not} the limiting factor: multiplying the core learning rate by 10 or 100 changed validation error by less than 1\% for both the quantum and the matched model. (iii) That the task is too easy was tested by Experiment B, where headroom exists; it is therefore less likely to explain the null result, although the flows remain smooth and periodic. In three inspected seeds of Experiment A the learned input scale stayed near its initial value (about 3.9--4.0) and the mean absolute fusion weights were smaller for the quantum model (0.036--0.047) than for the matched control (0.070--0.086); we did not test whether this matters. (iv) Training is not converged (Experiment B pilot: 1.85\%, 1.47\%, 1.27\% validation error at 30, 60, 100 epochs), so a branch effect might appear or vanish with longer training, in either direction.
+
+\emph{Relation to the literature.} Other studies cited in Section~\ref{sec:related} report competitive or modestly better results for their quantum components on their own problems \cite{jain2023qfno,marcandelli2025phqfno,papierz2026}. Our result does not contradict them: the circuit, its role in the network, the PDE, the metric and the controls all differ. What it does show is that a small circuit used as a global-feature branch, in an FNO that already performs well, gave no gain over matched classical branches when tested with several seeds. Reporting a null result with the controls that make it interpretable is useful in its own right, because a gain, if one had appeared, could also have come from the extra interface layers and not from the circuit. Indeed, the matched-classical and no-entanglement controls reach the same error as the circuit.
+
+\emph{Practical implication.} On a laptop-class machine, simulation of the circuit made training about 2.6 times slower per step with no accuracy return. For this task, the plain FNO is the better engineering choice.
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{Simulation only.} Training is on a statevector simulator with exact expectations. Noise was examined only as an inference-time perturbation of four trained seeds (Section~\ref{sec:noise}); noise-aware training, other noise types, hardware and queue time are not covered. Nothing here concerns hardware or quantum advantage. Four qubits are classically trivial to simulate; this study cannot show a benefit that would appear only at scales that cannot be simulated.
+\item One circuit design and one fusion design; other encodings, more qubits, other placements were not explored.
+\item Training budget: 30 epochs (Experiment A) and 60 epochs (Experiment B), both short of convergence (the pilot FNO kept improving up to 100 epochs). Only the core learning-rate multiplier was explored, in a small pilot of 2 seeds; no other tuning. Six seeds in Experiment A (intervals about $\pm2\%$), eight in Experiment B (about $\pm0.5\%$).
+\item Periodic, flat-bottom flows from two parameter families (one smooth, one with steepening waves); no real data; PDEBench was not used. The harder set is not a strongly shock-dominated benchmark. No conservation constraint is built in.
+\item In Experiment A, label error (0.1--0.5\%) is comparable to model error, which limits what small differences can mean. In Experiment B label error is 0.34\% at $t=0.1$ but grows to 3.6\% at $t=0.5$, so rollout comparisons at later times are dominated by label error.
+\item Training times were measured with two runs sharing two CPU cores. Linux only; Windows untested. Data are regenerated from seeds and not stored in the repository.
+\item A fresh-clone check reproduced the test suite (56 passed, 7 data-dependent tests skipped); apart from two Experiment-A runs retrained from scratch (bit-identical), neither experiment was re-run end to end from a fresh clone.
+\end{itemize}
+
+
+\section{Future Work}
+(1) \emph{Different branch design:} the circuit currently sees four numbers. Feed it more coefficients or local patches (more qubits), use it at several layers, or replace spectral channel mixing as in \cite{papierz2026}. This is the most direct test of our main hypothesis. (2) \emph{Harder physics:} shock-dominated or non-periodic flows, varying topography, rotation (Coriolis), and a public benchmark such as PDEBench \cite{takamoto2022pdebench}. (3) \emph{Longer training:} train to convergence (100 or more epochs) with per-model tuning. (4) \emph{Noise:} train under noise, use device-calibrated noise models, and later a small hardware test with few circuit evaluations. (5) \emph{Physical constraints:} enforce mass conservation in the output and test whether the branch helps conservation. (6) \emph{Parameter efficiency:} shrink the classical network until a circuit-assisted variant is needed to match it.
+
+\section{Data and Code Availability}
+All code, configurations, per-run results, audit outputs and the test output are in the project repository (URL to be inserted by the authors at submission; the repository branch containing this work must be pushed first). Data are regenerated from fixed seeds with \texttt{scripts/02\_make\_dataset.py}; no external data were used. Software versions: Python 3.13, Qiskit 2.6.3, Qiskit Aer 0.18.4, PyTorch 2.15.0, NumPy 2.5.3, SciPy 1.18.1. \emph{Chronology:} Experiment A was run first; because it proved easy, Experiment B (harder data, pilot on separate seeds) was added afterwards and its protocol written before its main runs. Physical validation and noise tests were added after both experiments, with limits written first. An independent script recomputes all paired statistics (56 checks agree), and retraining two Experiment-A runs from scratch gave bit-identical results.
+
+\section{Conclusion}
+A genuine four-qubit Qiskit circuit, run on a simulator and verified end to end for gradients, was integrated into an FNO for 2D shallow-water flow. In two pre-specified experiments, on smooth data (6 seeds) and on harder data with steepening waves (8 seeds, longer training, pilot-selected settings), accuracy was the same as that of the plain FNO and of classical and no-entanglement controls: relative differences of +0.4\% [$-$1.1, +1.9] and +0.3\% [$-$0.2, +0.8], respectively. The quantum branch cost about 2.6 times more per training step on the simulator. The result is a null result for this circuit and design; we claim no quantum advantage and no hardware result. It narrows the question: a small circuit used as a four-number global-feature branch is not what makes the difference, and neither the small circuit gradient nor an overly easy dataset explains that. Larger inputs, other placements, harder physics and noise remain open.
+
+\appendix
+\section{Parameter-Shift Rule and Gradient Assembly}
+For a gate $G(\phi)=e^{-i\phi P/2}$ with $P^2=I$ (here $R_Y$ and $R_Z$) and an observable $O$, the expectation $f(\phi)=\langle\psi|G^\dagger O G|\psi\rangle$ has the form $f(\phi)=A+B\cos\phi+C\sin\phi$, which gives exactly
+\begin{equation}
+\frac{\partial f}{\partial\phi}=\frac12\Big[f\big(\phi+\tfrac\pi2\big)-f\big(\phi-\tfrac\pi2\big)\Big].
+\end{equation}
+Our circuit gives every gate its own parameter, so the circuit output $z_q(\mathbf x,\boldsymbol\theta)$ is differentiated gate by gate. The input $x_q$ enters in two gates (one per layer), so $\partial z/\partial x_q$ is the sum of the two shifted differences. The Jacobians are assembled in one batched Aer call of $1+2\cdot24=49$ circuits per sample and passed to PyTorch's backward pass through a custom \texttt{autograd.Function}. In evaluation mode only the one unshifted circuit per sample is run.
+
+\section{Verification of the Circuit and Its Gradients}
+\begin{table}[h]\centering\caption{Circuit tests (all passed; limits set beforehand).}\label{tab:circtest}\scriptsize
+\resizebox{\columnwidth}{!}{\begin{tabular}{lr}\toprule Check & Result\\\midrule
+Aer vs.\ Qiskit \texttt{Statevector}, max difference & $3.3\times10^{-16}$\\
+Parameter-shift vs.\ finite differences & $\le8.6\times10^{-11}$\\
+vs.\ \texttt{EstimatorQNN}: value / input grad / weight grad & $1.4\times10^{-8}$ / $1.2\times10^{-7}$ / $4.8\times10^{-7}$\\
+End-to-end loss gradient vs.\ finite differences (relative) & $5.7\times10^{-7}$\\
+Smallest per-weight gradient magnitude (toy loss) & 0.18\\
+No-CNOT outputs depend on other inputs by & $10^{-16}$\\
+With CNOTs, output change from other inputs & 0.32\\
+Batch of 20, forward + backward: 980 circuits & 0.19 s\\
+Batch of 20, forward only & 0.005 s\\\bottomrule
+\end{tabular}}\end{table}
+At initialisation in the hybrid network the gradient norms were $6.6\times10^{-5}$ for the circuit weights, $1.1\times10^{-4}$ for the summary convolution, $2.3\times10^{-6}$ for the encoding scale, $6.3\times10^{-3}$ for the fusion gains and $6.0\times10^{-2}$ for the lifting layer. All circuit weights therefore receive gradients, but they are much smaller than those of the backbone.
+
+\section{Tensor Shapes (batch size $B$, $64\times64$ grid)}
+\begin{table}[h]\centering\caption{Tensor shapes through the hybrid network.}\label{tab:shapes}\scriptsize
+\begin{tabular}{ll}\toprule Stage & Shape\\\midrule
+Input state $(h,u,v)$, normalised & $B\times3\times64\times64$\\
+After lifting and four Fourier layers & $B\times20\times64\times64$\\
+Summary field $s$ & $B\times1\times64\times64$\\
+Four Fourier-magnitude features $f$ & $B\times4$\\
+Circuit input angles $x$ & $B\times4$\\
+Circuit output $z$ (expectations) & $B\times4$\\
+Channel gains $g$ & $B\times20$\\
+Fused features $v'$ & $B\times20\times64\times64$\\
+Head hidden layer & $B\times64\times64\times64$\\
+Predicted change, added to input & $B\times3\times64\times64$\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Parameter Counts}
+FNO backbone: 464,099. Shared interface (summary convolution, encoding scale and offset, fusion layer): 129. Cores: MLP 76, Qiskit 16, no-CNOT 16, matched 16. Totals: 464,099; 464,304; 464,244; 464,244; 464,244.
+
+\section{Glossary for Readers New to Quantum Computing}
+\begin{table}[h]\centering\caption{Terms used in this paper.}\label{tab:gloss}\scriptsize
+\begin{tabular}{p{0.2\columnwidth}p{0.68\columnwidth}}\toprule Term & Meaning here\\\midrule
+Qubit & Two-level quantum system; its state is a unit vector in $\mathbb C^2$. Four qubits give a state vector of 16 complex numbers.\\
+Gate & Unitary matrix acting on one or two qubits ($R_Y$, $R_Z$, CNOT).\\
+Entanglement & Correlation between qubits that cannot be written as a product of single-qubit states; created here by CNOT gates.\\
+Expectation value & $\langle\psi|Z_q|\psi\rangle$, the average result of measuring qubit $q$ in the $Z$ basis; a real number in $[-1,1]$. Here computed exactly, not from repeated shots.\\
+Statevector simulator & Classical program that stores the full state vector; cost doubles with each added qubit.\\
+Parameter shift & Exact gradient formula using two extra circuit evaluations per parameter.\\
+Data re-uploading & Encoding the same classical inputs in several layers of the circuit.\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Reproducibility}
+Repository scripts \texttt{01} to \texttt{09}, configurations in \texttt{configs/}, per-run result files in \texttt{results\_swe/phase7/runs/}, and a step-by-step guide in \texttt{docs/REPRODUCE.md}. Data are regenerated deterministically and are not stored in Git. The unit-test suite has 63 tests; its output is saved in \texttt{results\_swe/test\_output.txt}. A fresh clone passes the tests that do not need data (56 passed, 7 skipped). The complete five-model experiment (about 2.4 hours on two CPU cores) was not re-run from a fresh clone.
+
+\section{Threats to Validity}
+\emph{Internal:} identical splits, initialisation, batch order and budget reduce bias, but no hyper-parameters were tuned, and tuning could favour one model. \emph{Construct:} the matched classical control matches weight count, not function class. \emph{External:} one easy periodic flow family, one circuit, one fusion point; conclusions do not extend to other PDEs, circuits or to hardware. \emph{Statistical:} six seeds; generalisation comparisons are exploratory.
+
+\section*{Acknowledgment}
+The implementation, experiments and first draft were produced in dialogue with an AI model (Claude, Anthropic) at the direction of the project owner, who is responsible for verifying the work. Earlier advection--diffusion and Burgers experiments by the owner are archived separately in the repository (\texttt{legacy/}) and are not part of these results.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

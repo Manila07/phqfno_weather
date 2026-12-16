@@ -1,0 +1,49 @@
+{
+ "versions": {
+  "qiskit": "2.6.3",
+  "qiskit-aer": "0.18.4",
+  "qiskit-machine-learning": "0.9.1",
+  "torch": "2.15.0",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1"
+ },
+ "python": "3.13.18",
+ "machine": "Linux x86_64",
+ "with_cnot": {
+  "qubits": 4,
+  "depth": 14,
+  "gates": {
+   "ry": 16,
+   "rz": 8,
+   "cx": 8,
+   "barrier": 4
+  },
+  "parameters": 24,
+  "png": true
+ },
+ "no_cnot": {
+  "qubits": 4,
+  "depth": 6,
+  "gates": {
+   "ry": 16,
+   "rz": 8,
+   "barrier": 4
+  },
+  "parameters": 24,
+  "png": true
+ },
+ "simulator": {
+  "backend": "aer_simulator_statevector",
+  "method": "statevector",
+  "precision": "double",
+  "shots": "none (exact expectation values via save_expectation_value)",
+  "max_parallel_threads": 1,
+  "gradient": "parameter-shift, all shifted circuits in one batched Aer call"
+ },
+ "cost_batch20_fwd_bwd": {
+  "seconds": 0.18576835279999954,
+  "circuits": 980,
+  "circuits_per_sample": 49
+ },
+ "cost_batch20_forward_only_seconds": 0.005360832299999174
+}

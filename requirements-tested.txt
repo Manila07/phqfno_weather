@@ -1,0 +1,14 @@
+dill==0.4.1
+matplotlib==3.11.2
+numpy==2.5.3
+psutil==7.2.2
+pylatexenc==2.11
+pytest==9.1.1
+qiskit==2.6.3
+qiskit-aer==0.18.4
+qiskit-machine-learning==0.9.1
+rustworkx==0.18.1
+scipy==1.18.1
+stevedore==5.10.0
+sympy==1.14.0
+torch==2.15.0
