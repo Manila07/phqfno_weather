@@ -1,0 +1,6 @@
+paper/** linguist-documentation
+*.mmd linguist-detectable=false
+*.tex linguist-detectable=false
+*.ipynb linguist-detectable=false
+legacy/** linguist-vendored
+results_swe/** linguist-generated
